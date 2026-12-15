@@ -1,43 +1,62 @@
 # Codex Handoff
 
-## Latest task
+## Latest task: Payment Demo Service reliability check
 
-Established project handoff documentation at the project root. No application source code was changed in this task.
+Fixed the request completion log status for simulated exceptions: the middleware now records 503 for the simulated database timeout and 500 for simulated runtime failures. Restarted the application, reran the full HTTP scenario checks, verified the matching 503 log output, and stopped the server. The existing root `.venv` was not changed.
 
-## Files created or modified in the latest task
+## Files modified in the latest task
 
-- `PROJECT_STATUS.md` — objective, phase, completed/pending components, and current state.
-- `TECHNICAL_DECISIONS.md` — technology and architecture decisions, declared versus installed dependencies, and configuration.
-- `CODEX_HANDOFF.md` — this task record.
+- `payment-demo-service/app/main.py` — records the expected request status for handled simulated failures.
+- `PROJECT_STATUS.md` — records the verified flows and current project state.
+- `CODEX_HANDOFF.md` — this reliability check and results.
 
-## Commands executed
+`TECHNICAL_DECISIONS.md` already records the isolated dependency installation from the preceding verification task and was not changed in this task.
 
-Read-only inventory command:
+## Commands and checks performed
 
-```powershell
-Get-ChildItem -Force | Select-Object Mode,Length,Name; rg --files -g '!**/.venv/**' -g '!**/__pycache__/**'; git status --short
-```
+- `py -3.13 --version` and `python --version` — both reported Python 3.13.14 when run with elevated execution; sandbox execution could not launch the Python executable.
+- `py -3.13 -m venv payment-demo-service\.venv`.
+- `payment-demo-service\.venv\Scripts\python.exe -m pip install --disable-pip-version-check -r payment-demo-service\requirements.txt` — installed FastAPI 0.168.1, Uvicorn 0.57.0, Pydantic 2.14.4, and transitive dependencies including `opentelemetry-api` 1.46.1.
+- Started `python -m uvicorn app.main:app --host 127.0.0.1 --port 8765` from `payment-demo-service`.
+- Used a PowerShell `HttpClient` request harness against `127.0.0.1:8765` to check health, payment creation/listing, latency, simulated failures, invalid request validation, and metrics.
+- Restarted the application after the logging correction and repeated the HTTP check matrix. Confirmed the service log line for database timeout reported status 503, matching the HTTP response.
+- Stopped the server with Ctrl+C after verification.
 
-The files above were then written using the patch tool; no install, server, or test command was run for this documentation task.
+## Tests performed and results
 
-## Tests actually performed and results
+**Test status: Payment Demo Service flows tested are working as expected.** The request-log mismatch identified in the previous run was corrected and verified in this run; this status covers only the checks listed below.
 
-- No tests were run in this task.
-- No application startup or endpoint checks were performed.
-- The inventory command confirmed the existing service files and root contents. `git status --short` returned `fatal: not a git repository (or any of the parent directories): .git` in the current project directory.
+- `GET /health` returned HTTP 200 with status `ok`.
+- Successful `POST /payments` returned HTTP 201 and a transaction record.
+- `GET /payments` returned HTTP 200; after the success and latency requests, it listed two successful transactions.
+- In the preceding pre-fix verification run, latency `POST /payments` with `latency_ms=200` returned HTTP 201 in approximately 220 ms.
+- `POST /payments` with `scenario=http_500` returned HTTP 500.
+- `POST /payments` with `scenario=database_timeout` returned HTTP 503.
+- Invalid payment input with amount `0` returned HTTP 422.
+- In the preceding pre-fix verification run, `GET /metrics` returned HTTP 200 with `requests_total=9`, `server_errors_total=2`, and `payments_processed_total=2`. Both 5xx responses (500 and 503) are included in the server error count.
+- After the logging fix, the complete HTTP assertion run passed: health 200, success 201, listing 200, latency 201 (about 207 ms for a 200 ms delay), simulated HTTP 500, database timeout 503, invalid input 422, final listing 200, and metrics 200.
+- The final metrics counters were `requests_total=8`, `server_errors_total=2` (both 500 and 503), and `payments_processed_total=2`.
+- Server logs for the database-timeout request included `request_complete ... status_code=503`, matching the HTTP response.
+- The earlier verification harness had one incorrect expectation for the 5xx count; the corrected check and this full rerun passed.
+- No formal test suite was present or run; these were live HTTP integration checks.
 
-## Errors encountered
+## Errors and issue found
 
-- `git status --short` could not run because the current project directory is not recognized as a Git repository.
-- In the earlier read-only project inspection, invoking `.venv\Scripts\python.exe` failed with “The file cannot be accessed by the system.” The root environment's metadata reports Python 3.13.14 and pip 26.1.2, but interpreter usability was not verified. That environment was left unchanged.
+- Sandboxed Python process launch failed with “The file cannot be accessed by the system”; elevated execution successfully launched Python.
+- Sandboxed local HTTP access failed with a socket permission error; elevated execution allowed the endpoint checks.
+- The request log status discrepancy found in the previous run was corrected and the 503 log was verified on the rerun.
+- `opentelemetry-api` 1.46.1 was installed as a transitive dependency of the resolved FastAPI version. The application does not configure OpenTelemetry instrumentation or an exporter.
 
-## Outstanding issues
+## Outstanding issues and exact next step
 
-- Service dependencies are declared but not confirmed installed.
-- Payment Demo Service behavior has not been verified by running it.
-- OpenTelemetry instrumentation/export and the investigator's telemetry-driven workflow are not implemented.
-- The service uses in-memory transaction and metrics state, which resets on restart; this is intentional for the demo stage.
+- OpenTelemetry instrumentation/export and the investigator's telemetry ingestion/analysis workflow remain unimplemented.
+- No frontend exists; wait for the next instruction before building one.
+- Changes to `payment-demo-service/app/main.py`, `PROJECT_STATUS.md`, and `CODEX_HANDOFF.md`, plus earlier documentation changes, remain uncommitted. No commit or push was made.
 
-## Exact next implementation step
+## Final Git state
 
-From `C:\Projects\AI-Incident-Investigator\payment-demo-service`, create a local Python 3.13 virtual environment, install `requirements.txt`, start the app, and exercise `/health`, successful and failure/latency `POST /payments` requests, `GET /payments`, and `GET /metrics`. Record only observed results. After confirming the service behavior, proceed to the separate OpenTelemetry instrumentation and export integration.
+Verified after this task: `main` still tracks `origin/main`. The tracked local modifications include `payment-demo-service/app/main.py`, `CODEX_HANDOFF.md`, `PROJECT_STATUS.md`, and `TECHNICAL_DECISIONS.md` (the latter retains prior dependency records). `payment-demo-service/.venv/` is ignored.
+
+## Prior task record
+
+Frontend cleanup inspection found no frontend files or directories and deleted nothing. It preserved `.git/`, `.venv/`, `payment-demo-service/`, and `test_ai.py`. That task updated `PROJECT_STATUS.md` and this handoff document without committing or pushing.

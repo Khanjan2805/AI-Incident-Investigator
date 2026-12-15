@@ -101,6 +101,15 @@ async def log_requests(request: Request, call_next):
         response = await call_next(request)
         status_code = response.status_code
         return response
+    except DatabaseTimeoutError:
+        # The registered exception handler turns this into HTTP 503 outside
+        # this middleware's call_next boundary, so record the eventual status.
+        status_code = 503
+        raise
+    except RuntimeError:
+        # Simulated internal failures are translated to HTTP 500 by the handler.
+        status_code = 500
+        raise
     except Exception:
         logger.exception(
             "request_failed method=%s path=%s",

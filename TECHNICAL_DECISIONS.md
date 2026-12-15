@@ -9,16 +9,16 @@ This document records decisions made so far. Preserve historical decisions when 
 - **Pydantic** models validate payment inputs. It is provided through FastAPI's dependency tree rather than declared separately.
 - **Uvicorn** serves the ASGI application.
 - Python standard-library logging, UUIDs, timestamps, locks, and in-memory collections support the demo without introducing a database or logging dependency.
-- **OpenTelemetry is deferred** until the payment service is runnable and verified.
+- **OpenTelemetry instrumentation is deferred** to a later integration step; no instrumentation/exporter is configured in the service.
 
 ## Dependencies installed
 
-No service dependencies have been confirmed as installed. `payment-demo-service/requirements.txt` declares:
+`payment-demo-service/requirements.txt` declares the direct requirements below. They were installed into the isolated `payment-demo-service/.venv` for runtime verification on 2026-12-15:
 
-- `fastapi>=0.115,<1.0`
-- `uvicorn>=0.30,<1.0`
+- FastAPI 0.168.1 (satisfies `fastapi>=0.115,<1.0`)
+- Uvicorn 0.57.0 (satisfies `uvicorn>=0.30,<1.0`)
 
-Pydantic is brought in by FastAPI. The root `.venv` has Python 3.13.14 metadata and pip 26.1.2, but it is an existing environment and has not been used or modified for the service. A Python executable invocation against it failed in the earlier inspection, so its usable runtime and installed application packages were not verified.
+The same install resolved Pydantic 2.14.4 and `opentelemetry-api` 1.46.1, among FastAPI/Uvicorn transitive dependencies. The API package arrived transitively through the selected FastAPI version; the service has no OpenTelemetry instrumentation or exporter configured. The service-local environment uses Python 3.13.14. The pre-existing root `.venv` was not used or modified.
 
 ## Architecture decisions
 
@@ -33,7 +33,7 @@ Pydantic is brought in by FastAPI. The root `.venv` has Python 3.13.14 metadata 
 
 - FastAPI and Pydantic provide a quick, typed API with request validation and interactive docs while keeping implementation overhead low.
 - Uvicorn is the ASGI server used by the documented launch command.
-- Avoiding a database and extra observability packages keeps this first implementation easy to run; state resets on restart.
+- Keeping persistence and telemetry export out of this first implementation keeps it small and easy to run; state resets on restart. FastAPI's resolved dependency set includes `opentelemetry-api` transitively, but the application does not instrument or export telemetry.
 - Run from `payment-demo-service` with `python -m uvicorn app.main:app --reload`. The documented local URL is `http://127.0.0.1:8000`; API docs are at `/docs`.
 - The service README recommends an isolated `.venv` inside the service folder. The existing project-root `.venv` configuration is not to be changed.
 - No credentials, secrets, or API keys are required or recorded.
