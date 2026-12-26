@@ -10,7 +10,7 @@ Paste the section below into ChatGPT when asking for the next project update.
 
 OpenTelemetry SDK foundation is now implemented on `feature/opentelemetry`. API and SDK are declared as direct dependencies (both installed at 1.46.2 in the service `.venv`). `app/telemetry/resources.py` defines the payment service Resource; `tracing.py` configures a process-wide TracerProvider with BatchSpanProcessor and ConsoleSpanExporter. `verify_telemetry.py` created and exported `telemetry.sdk.smoke_test` with expected resource attributes and `verification.status=passed`. The existing FastAPI app imported and started successfully. Payment application code remains unchanged.
 
-The next milestone is FastAPI automatic instrumentation. Collector/OTLP export and AI investigation remain pending. Commit/push for the current branch are pending.
+The next milestone is FastAPI automatic instrumentation. Collector/OTLP export and AI investigation remain pending. Milestone commit `24ee128` was pushed successfully to `origin/feature/opentelemetry`.
 
 ### Goal
 

@@ -32,7 +32,8 @@ Implemented the OpenTelemetry API/SDK foundation on `feature/opentelemetry`. The
 ### Git and next milestone
 
 - Branch: `feature/opentelemetry`.
-- Commit SHA and push status: pending final diff review, commit, and push.
+- Milestone implementation commit: `24ee128` (`feat: add OpenTelemetry SDK tracing foundation`); pushed successfully to `origin/feature/opentelemetry`.
+- Handoff metadata will be committed separately after the implementation push so this milestone commit's SHA can be recorded accurately.
 - Exact next milestone: FastAPI automatic instrumentation. Collector/OTLP export and AI investigation remain later work.
 
 ## Latest task: Payment Demo Service reliability check
