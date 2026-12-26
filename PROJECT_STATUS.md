@@ -6,13 +6,14 @@ Build an AI Incident Investigator that can investigate application incidents usi
 
 ## Current phase
 
-**Milestone 2: FastAPI Automatic OpenTelemetry Tracing — completed.** FastAPI's native telemetry integration was verified with real requests and ConsoleSpanExporter output. The standalone smoke test still passes. Manual payment-operation spans, OpenTelemetry metrics/logs, OTLP/Collector export, and investigator ingestion remain pending. No frontend has been started.
+**Milestone 3: Manual OpenTelemetry Instrumentation — completed.** Real HTTP traces verified the payment-operation spans under FastAPI's existing automatic spans, including success, latency, and simulated failures. Metrics/logs, OTLP/Collector export, and investigator ingestion remain pending. No frontend has been started.
 
 ## Completed components
 
 - Modular OpenTelemetry tracing setup under `payment-demo-service/app/telemetry/`, with Resource configuration, a global TracerProvider, BatchSpanProcessor, and ConsoleSpanExporter.
 - `payment-demo-service/verify_telemetry.py`, a standalone smoke test that creates and flushes a trace span.
 - FastAPI native HTTP tracing with FastAPI operation spans, using the existing TracerProvider and ConsoleSpanExporter.
+- Payment-specific `payment.process`, `payment.apply_scenario`, `payment.create_transaction`, and `payment.store_transaction` spans, verified with real HTTP requests.
 
 - Existing root-level `test_ai.py`, which sends a sample incident prompt to a local Ollama endpoint.
 - `payment-demo-service/`, a standalone FastAPI application with health, payment create/list, and basic metrics endpoints.
@@ -25,7 +26,6 @@ Build an AI Incident Investigator that can investigate application incidents usi
 
 ## Pending components
 
-- Add manual spans for selected payment operations if needed for incident detail.
 - Configure export to an OpenTelemetry Collector in a later milestone, then build generic telemetry ingestion and AI incident analysis.
 - Consider OpenTelemetry metrics and logs in separate milestones.
 - Implement and validate the investigator's telemetry ingestion and incident analysis workflow.
@@ -34,4 +34,4 @@ Build an AI Incident Investigator that can investigate application incidents usi
 
 ## Current working state
 
-FastAPI HTTP and operation spans are exported to the console using the existing provider. Live checks returned `/health` 200, successful `/payments` 201, simulated `http_500` 500, and simulated database timeout 503. Failed endpoint and server spans were marked ERROR in observed console output. FastAPI instrumentation does not add manual payment spans. OpenTelemetry metrics/logs, OTLP/Collector export, generic telemetry ingestion, AI investigation, and frontend remain unimplemented. Transaction state and process-local metrics reset on restart.
+FastAPI HTTP/operation spans and nested payment-specific spans are exported through the same provider. Live checks returned health 200, success 201, latency 201, simulated internal failure 500, and database timeout 503. Trace IDs and parent IDs confirmed the intended hierarchy. Failure process and scenario spans recorded exceptions and ERROR status; transaction construction/storage spans were absent on failures. OpenTelemetry metrics/logs, OTLP/Collector export, generic telemetry ingestion, AI investigation, and frontend remain unimplemented. Transaction state and process-local metrics reset on restart.

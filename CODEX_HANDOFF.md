@@ -1,5 +1,33 @@
 # Codex Handoff
 
+## Latest task: Milestone 3 — Manual OpenTelemetry Instrumentation (2026-12-26)
+
+Added four payment-specific spans in `payment-demo-service/app/main.py`, reusing the existing tracer helper and leaving generic SDK/FastAPI telemetry configuration unchanged. Sensitive payment fields were not added as custom span attributes.
+
+### Files changed
+
+- Modified `payment-demo-service/app/main.py` with `payment.process`, `payment.apply_scenario`, `payment.create_transaction`, and `payment.store_transaction`.
+- Updated `PROJECT_STATUS.md`, `TECHNICAL_DECISIONS.md`, `CODEX_HANDOFF.md`, `PROJECT_UPDATE_SUMMARY.md`, and `LEARNING_NOTES.md` with verified trace behavior and remaining work.
+- No dependency or other source file changed.
+
+### Commands and observed results
+
+- `git status --short --branch`, `git fetch origin`, `git branch -vv`, `git log -1 --oneline --decorate`, `git log -1 --oneline --decorate origin/feature/opentelemetry`, `git rev-list --left-right --count HEAD...origin/feature/opentelemetry` — clean at start, branch `feature/opentelemetry`, local and remote both at `3377378`, zero divergence.
+- From `payment-demo-service`, `.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8765 --log-level warning` — startup completed.
+- Real HTTP requests through Uvicorn: `GET /health` -> 200; successful `POST /payments` -> 201; `POST /payments` with `scenario=latency, latency_ms=250` -> 201; `scenario=http_500` -> 500; `scenario=database_timeout` -> 503.
+- Console exporter evidence for successful payment: all spans shared trace ID `0x901bbb3dee11b19010fe775c05684c3b`. Parent chain: server `POST /payments` span `0xfe3b395069db7ef1` (root) -> `fastapi.endpoint` span `0x328bba468161f4e2` -> `payment.process` span `0x4366f18121535f38`. Its children were `payment.apply_scenario` span `0xceddf5cc07ec9391`, `payment.create_transaction` span `0xa927916a1a68f722`, and `payment.store_transaction` span `0x32d0a6d1f33caf63`.
+- Latency trace showed `payment.apply_scenario` from `13:41:46.437168Z` to `13:41:46.700019Z`, about 263 ms for configured 250 ms. HTTP response was 201.
+- `http_500` trace ID `0x4292c78f909f68c86c8eeea082660c62`: `payment.apply_scenario` and `payment.process` were ERROR with automatically recorded `RuntimeError` exception events; no transaction creation/storage spans appeared. HTTP 500.
+- `database_timeout` trace ID `0x04fdb693149e762d4c844d7a2d4ada7c`: scenario/process spans were ERROR with `DatabaseTimeoutError` exception events; no transaction creation/storage spans appeared. HTTP 503.
+- Uvicorn was stopped with Ctrl+C; existing lifespan shutdown called `shutdown_tracing()`. Reran `.\\.venv\\Scripts\\python.exe verify_telemetry.py` — passed, exported the smoke-test span, flushed, and shut down. `.\\.venv\\Scripts\\python.exe -c "import app.main; print('app.main import passed')"` — passed.
+- `git diff --check` — passed after review. No pytest suite was run.
+
+### Limitations and next milestone
+
+- Manual custom spans cover the four requested business operations only. No OTel metrics/logs, OTLP/Collector, generic telemetry ingestion, or AI investigator workflow is present.
+- Exact next milestone: OpenTelemetry OTLP/Collector integration.
+- Commit and push are pending final documentation/diff review.
+
 ## Latest task: Milestone 2 — FastAPI Automatic OpenTelemetry Tracing (2026-12-26)
 
 Implemented native FastAPI HTTP and operation tracing on `feature/opentelemetry`. `app.main` passes the existing service TracerProvider into FastAPI, disables FastAPI metrics/logs and automatic exporter setup, and shuts the provider down from lifespan cleanup. Requirements now require FastAPI `>=0.142,<1.0`; installed FastAPI 0.168.1 was kept as-is.

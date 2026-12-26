@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.telemetry.instrumentation import create_fastapi_telemetry_config
-from app.telemetry.tracing import shutdown_tracing
+from app.telemetry.tracing import get_tracer, shutdown_tracing
 
 
 class Scenario(str, Enum):
@@ -76,6 +76,7 @@ logging.basicConfig(
     datefmt="%Y-%m-%dT%H:%M:%S%z",
 )
 logger = logging.getLogger("payment_demo")
+payment_tracer = get_tracer("payment-demo-service.payments")
 metrics = Metrics()
 transactions: list[PaymentResponse] = []
 transactions_lock = Lock()
@@ -143,17 +144,19 @@ async def health() -> dict[str, str]:
 
 
 async def apply_scenario(scenario: Scenario, latency_ms: int) -> None:
-    if scenario is Scenario.latency:
-        logger.warning("latency_spike_simulated delay_ms=%d", latency_ms)
-        import asyncio
+    with payment_tracer.start_as_current_span("payment.apply_scenario") as span:
+        span.set_attribute("payment.scenario", scenario.value)
+        if scenario is Scenario.latency:
+            logger.warning("latency_spike_simulated delay_ms=%d", latency_ms)
+            import asyncio
 
-        await asyncio.sleep(latency_ms / 1000)
-    elif scenario is Scenario.database_timeout:
-        logger.error("database_timeout_simulated")
-        raise DatabaseTimeoutError("Simulated database connection timeout")
-    elif scenario is Scenario.http_500:
-        logger.error("internal_error_simulated")
-        raise RuntimeError("Simulated payment processing failure")
+            await asyncio.sleep(latency_ms / 1000)
+        elif scenario is Scenario.database_timeout:
+            logger.error("database_timeout_simulated")
+            raise DatabaseTimeoutError("Simulated database connection timeout")
+        elif scenario is Scenario.http_500:
+            logger.error("internal_error_simulated")
+            raise RuntimeError("Simulated payment processing failure")
 
 
 class DatabaseTimeoutError(Exception):
@@ -181,27 +184,35 @@ async def handle_simulated_failure(request: Request, exc: RuntimeError) -> JSONR
 
 @app.post("/payments", response_model=PaymentResponse, status_code=201)
 async def create_payment(payment: PaymentRequest) -> PaymentResponse:
-    await apply_scenario(payment.scenario, payment.latency_ms)
-    transaction = PaymentResponse(
-        transaction_id=str(uuid.uuid4()),
-        amount=payment.amount,
-        currency=payment.currency.upper(),
-        customer_id=payment.customer_id,
-        status="succeeded",
-        created_at=datetime.now(UTC),
-    )
-    with transactions_lock:
-        transactions.insert(0, transaction)
-        del transactions[100:]
-    metrics.record_transaction()
-    logger.info(
-        "payment_processed transaction_id=%s customer_id=%s amount=%.2f currency=%s",
-        transaction.transaction_id,
-        transaction.customer_id,
-        transaction.amount,
-        transaction.currency,
-    )
-    return transaction
+    with payment_tracer.start_as_current_span("payment.process") as span:
+        span.set_attribute("payment.scenario", payment.scenario.value)
+        await apply_scenario(payment.scenario, payment.latency_ms)
+
+        with payment_tracer.start_as_current_span("payment.create_transaction"):
+            transaction = PaymentResponse(
+                transaction_id=str(uuid.uuid4()),
+                amount=payment.amount,
+                currency=payment.currency.upper(),
+                customer_id=payment.customer_id,
+                status="succeeded",
+                created_at=datetime.now(UTC),
+            )
+
+        with payment_tracer.start_as_current_span("payment.store_transaction"):
+            with transactions_lock:
+                transactions.insert(0, transaction)
+                del transactions[100:]
+
+        metrics.record_transaction()
+        logger.info(
+            "payment_processed transaction_id=%s customer_id=%s amount=%.2f currency=%s",
+            transaction.transaction_id,
+            transaction.customer_id,
+            transaction.amount,
+            transaction.currency,
+        )
+        span.set_attribute("payment.outcome", transaction.status)
+        return transaction
 
 
 @app.get("/payments", response_model=list[PaymentResponse])
