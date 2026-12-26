@@ -14,6 +14,9 @@ from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.telemetry.instrumentation import create_fastapi_telemetry_config
+from app.telemetry.tracing import shutdown_tracing
+
 
 class Scenario(str, Enum):
     success = "success"
@@ -81,8 +84,11 @@ transactions_lock = Lock()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("service_started service=payment-demo-service")
-    yield
-    logger.info("service_stopped service=payment-demo-service")
+    try:
+        yield
+    finally:
+        shutdown_tracing()
+        logger.info("service_stopped service=payment-demo-service")
 
 
 app = FastAPI(
@@ -90,6 +96,7 @@ app = FastAPI(
     description="In-memory payment API for exercising incident investigation scenarios.",
     version="1.0.0",
     lifespan=lifespan,
+    telemetry=create_fastapi_telemetry_config(),
 )
 
 

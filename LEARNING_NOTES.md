@@ -30,3 +30,50 @@ A: The test exits quickly; flushing ensures queued spans are exported before pro
 **Q: Is a console exporter suitable for production?**
 
 A: Usually not. It is mainly useful during local development; production commonly exports to an operationally managed telemetry pipeline.
+
+## FastAPI automatic tracing
+
+- **FastAPI native OpenTelemetry support:** FastAPI can create HTTP request spans and operation spans using configuration passed to its `telemetry` constructor argument. This project uses that built-in support rather than a separate instrumentation package.
+- **Automatic instrumentation:** FastAPI wraps its request lifecycle and records spans without adding tracing calls inside each route function.
+- **`instrumentation.py`:** This adapter calls the shared `initialize_tracing()` function and returns the options FastAPI needs. It does not create another provider or exporter.
+- **`main.py` connection:** The app passes the returned dictionary as `FastAPI(telemetry=...)`. FastAPI receives the existing TracerProvider and uses its configured BatchSpanProcessor and ConsoleSpanExporter.
+- **HTTP server span vs operation spans:** A server span covers the whole HTTP request and carries method, route, response status, and timing. Child operation spans cover framework work such as dependency resolution, endpoint execution, and response serialization.
+- **Request lifecycle:** FastAPI starts the server span, runs request parsing and dependencies, runs the endpoint, serializes the response, sets response attributes, then ends the span. Completed spans go to the provider's processor and are printed by the console exporter.
+- **Why disable metrics and logs:** This milestone is limited to tracing; disabling them avoids configuring telemetry signals that are not part of the current scope.
+- **Why disable `auto_configure`:** The app already supplies a provider with a ConsoleSpanExporter. Disabling automatic configuration avoids FastAPI adding another exporter.
+- **Why manage shutdown:** The application created and supplied the provider, so its lifespan owns shutdown. A `finally` block calls `shutdown_tracing()` even if the application exits abnormally; provider shutdown flushes queued spans.
+
+```text
+Application startup
+  -> main.py builds FastAPI telemetry options
+  -> instrumentation.py reuses the existing TracerProvider
+  -> FastAPI starts and receives HTTP requests
+  -> server span wraps request; operation spans wrap framework work
+  -> completed spans go through BatchSpanProcessor
+  -> ConsoleSpanExporter prints spans
+Application shutdown
+  -> lifespan finally calls shutdown_tracing()
+  -> provider flushes queued spans and shuts down
+```
+
+### Interview review
+
+**Q: Why inject a TracerProvider into FastAPI?**
+
+A: It makes FastAPI use the application's existing Resource, processor, and exporter instead of creating a second tracing pipeline.
+
+**Q: What does `operation_spans=True` add?**
+
+A: Child spans for work inside the request, such as dependency resolution, endpoint execution, and response serialization.
+
+**Q: Why set `auto_configure=False`?**
+
+A: The provider already has a ConsoleSpanExporter. Automatic exporter setup could add another exporter and duplicate output.
+
+**Q: Why can a handled HTTP error still have an ERROR operation span?**
+
+A: The endpoint raised an exception before FastAPI's exception handler converted it to an HTTP response. The endpoint span can record the exception even though the server span later records the handled response status.
+
+**Q: Who should shut down an injected provider?**
+
+A: The application or library that created and configured the provider. Here, the app lifespan shuts it down in `finally` so queued spans are flushed during exit.

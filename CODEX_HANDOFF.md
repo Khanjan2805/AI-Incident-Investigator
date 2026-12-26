@@ -1,5 +1,42 @@
 # Codex Handoff
 
+## Latest task: Milestone 2 — FastAPI Automatic OpenTelemetry Tracing (2026-12-26)
+
+Implemented native FastAPI HTTP and operation tracing on `feature/opentelemetry`. `app.main` passes the existing service TracerProvider into FastAPI, disables FastAPI metrics/logs and automatic exporter setup, and shuts the provider down from lifespan cleanup. Requirements now require FastAPI `>=0.142,<1.0`; installed FastAPI 0.168.1 was kept as-is.
+
+### Files created or modified
+
+- Created `payment-demo-service/app/telemetry/instrumentation.py`.
+- Modified `payment-demo-service/app/main.py` (telemetry config import/argument and safe provider shutdown in lifespan).
+- Modified `payment-demo-service/requirements.txt` (FastAPI floor `0.115` to `0.142`; no package upgrade performed).
+- Updated `PROJECT_STATUS.md`, `TECHNICAL_DECISIONS.md`, `CODEX_HANDOFF.md`, `PROJECT_UPDATE_SUMMARY.md`, and `LEARNING_NOTES.md`.
+- No virtual environment, cache, secret, or payment business logic was staged.
+
+### Environment and verification commands/results
+
+- `git status --short --branch`, `git fetch origin`, `git log -1 --oneline --decorate`, and `git rev-list --left-right --count HEAD...origin/feature/opentelemetry` — clean branch at start; local and remote both at `6bb231c`, no divergence.
+- From repository root, ran `payment-demo-service/.venv/Scripts/python.exe --version` — Python 3.13.14, and `payment-demo-service/.venv/Scripts/python.exe -m pip show fastapi opentelemetry-api opentelemetry-sdk` — FastAPI 0.168.1, API 1.46.2, SDK 1.46.2.
+- Inspected the installed constructor with `inspect.signature(FastAPI.__init__)`; `telemetry` exists and is annotated with FastAPI's native `TelemetryConfig`. Official FastAPI OpenTelemetry documentation confirms provider injection and the `tracing`, `metrics`, `logs`, `operation_spans`, and `auto_configure` options.
+- Started from `payment-demo-service`: `.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8765 --log-level warning` — app startup completed.
+- Sent actual HTTP requests through that server using PowerShell-generated temporary JSON bodies and `curl.exe`: `GET /health` -> 200; successful `POST /payments` (`amount=49.95`, `currency=USD`, `customer_id=otel-success`) -> 201; `POST /payments` with `scenario=http_500` -> 500; `POST /payments` with `scenario=database_timeout` -> 503.
+- Console output showed server spans `GET /health` and `POST /payments`, plus `fastapi.dependencies`, `fastapi.endpoint`, and `fastapi.serialization` operation spans. Spans had trace/span IDs and resource `service.name=payment-demo-service`; server spans had request method, route, and HTTP response status attributes.
+- Observed 500 and 503 endpoint and server spans had status `ERROR`. Endpoint spans recorded `RuntimeError` / `DatabaseTimeoutError`; server spans had `error.type=500` / `error.type=503`. Successful 201 server span had status `UNSET`.
+- Stopped Uvicorn with Ctrl+C; the app lifespan executes `shutdown_tracing()` in `finally`, and provider shutdown flushes the batch processor. The standalone shutdown returned without an error on the smoke test below.
+- From `payment-demo-service`: `.venv\Scripts\python.exe verify_telemetry.py` — passed and exported `telemetry.sdk.smoke_test` with `verification.status=passed` and the expected Resource. Also ran `.venv\Scripts\python.exe -c "import app.main; from app.telemetry.instrumentation import create_fastapi_telemetry_config; config=create_fastapi_telemetry_config(); assert config['tracing'] is True and config['metrics'] is False and config['logs'] is False and config['operation_spans'] is True and config['auto_configure'] is False; print('app.main imported; native telemetry configuration verified')"` — passed import and option assertions.
+- `git diff --check` — passed after final review with no whitespace errors.
+
+### Errors and limitations
+
+- Initial curl attempts using inline JSON were mangled by Windows PowerShell native argument quoting and returned 422. Requests were rerun with a temporary JSON file and the four required scenarios then returned the statuses above. No files were retained from that temporary HTTP harness.
+- No formal pytest suite was run. Only the four requested HTTP scenarios were exercised in this milestone; this is not a full payment regression suite.
+- Automatic HTTP/operation spans are present. There are no manual payment spans, OTel metrics/logs, OTLP or Collector export, generic ingestion, or AI investigation workflow.
+
+### Git and next milestone
+
+- Branch: `feature/opentelemetry`.
+- Commit and push: pending after full diff review.
+- Exact next milestone: OpenTelemetry OTLP/Collector integration. Manual payment spans, metrics/logs, generic ingestion, and AI investigation remain pending work.
+
 ## Latest task: Milestone 1 — OpenTelemetry SDK Foundation (2026-12-26)
 
 Implemented the OpenTelemetry API/SDK foundation on `feature/opentelemetry`. The existing `payment-demo-service/app/main.py` was not modified. The standalone smoke test exported a console span with the expected name, IDs, resource attributes, and verification attribute. The FastAPI app imported and started successfully under Uvicorn.

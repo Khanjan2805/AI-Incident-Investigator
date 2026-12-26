@@ -9,7 +9,7 @@ This document records decisions made so far. Preserve historical decisions when 
 - **Pydantic** models validate payment inputs. It is provided through FastAPI's dependency tree rather than declared separately.
 - **Uvicorn** serves the ASGI application.
 - Python standard-library logging, UUIDs, timestamps, locks, and in-memory collections support the demo without introducing a database or logging dependency.
-- **OpenTelemetry instrumentation is deferred** to a later integration step; no instrumentation/exporter is configured in the service.
+- OpenTelemetry tracing is configured with the service-local SDK and FastAPI's native telemetry support; metrics/logs and remote export remain deferred.
 
 ## Dependencies installed
 
@@ -45,3 +45,13 @@ The same install resolved Pydantic 2.14.4 and `opentelemetry-api` 1.46.1, among 
 - `app.telemetry.tracing` owns a single process-wide `TracerProvider`, configured with that Resource and a `BatchSpanProcessor` connected to `ConsoleSpanExporter`. The provider is registered globally and initialization is idempotent. Shutdown is safe to repeat; initialization after shutdown is rejected.
 - Installed versions in `payment-demo-service/.venv` during this milestone: `opentelemetry-api` 1.46.2 and `opentelemetry-sdk` 1.46.2. Their transitive semantic conventions package is 0.67b2.
 - The console exporter is temporary for local development and verification: it makes exported span fields visible without requiring an OTLP endpoint or Collector. No FastAPI instrumentation, telemetry pipeline, metrics, logs, or OTLP exporter is configured in this milestone.
+
+## Milestone 2 — FastAPI Automatic OpenTelemetry Tracing (2026-12-26)
+
+- FastAPI's native `telemetry` argument is used (installed FastAPI 0.168.1); no third-party FastAPI instrumentor is installed. The requirements minimum was raised from `fastapi>=0.115,<1.0` to `fastapi>=0.142,<1.0`, the requested compatibility floor for the native API. The installed FastAPI version was already compatible, so it was not upgraded.
+- `app.telemetry.instrumentation.create_fastapi_telemetry_config()` initializes and supplies the existing TracerProvider, enables tracing and operation spans, disables metrics and logs, and sets `auto_configure=False` so FastAPI does not add another exporter.
+- `app.main` passes this configuration through `FastAPI(telemetry=...)`. Its existing lifespan shuts down the configured provider in a `finally` block. Resource, provider, and ConsoleSpanExporter setup remain in their existing telemetry modules.
+- Versions verified before integration: Python 3.13.14, FastAPI 0.168.1, `opentelemetry-api` 1.46.2, and `opentelemetry-sdk` 1.46.2. No dependency package was installed or upgraded in Milestone 2.
+- Actual local HTTP requests returned 200 (`GET /health`), 201 (successful `POST /payments`), 500 (`scenario=http_500`), and 503 (`scenario=database_timeout`). Console output showed server spans named `GET /health` and `POST /payments`, and operation spans named `fastapi.dependencies`, `fastapi.endpoint`, and `fastapi.serialization`. Server spans included trace/span IDs, method, route, response status, and `service.name=payment-demo-service`.
+- Error status behavior observed: 500 and 503 endpoint spans and their server spans had status `ERROR`; endpoint spans included the exception type, and server spans included `error.type` as the response status code. The 201 success server span remained `UNSET`.
+- FastAPI HTTP tracing is implemented; manual payment-operation spans, OTel metrics/logs, OTLP/Collector export, telemetry ingestion, and AI investigation are not implemented.

@@ -6,11 +6,17 @@ Paste the section below into ChatGPT when asking for the next project update.
 
 ## Project: AI Incident Investigator
 
+### Latest update — Milestone 2 (2026-12-26)
+
+FastAPI native tracing is implemented and verified on `feature/opentelemetry`. The installed FastAPI version is 0.168.1; the requirements floor moved from 0.115 to 0.142 without upgrading installed packages. FastAPI receives the existing TracerProvider through `telemetry`, with tracing and operation spans on, metrics/logs off, and auto-configure off. Real HTTP checks returned health 200, payment success 201, simulated HTTP error 500, and database timeout 503. Console spans showed routes, IDs, status codes, service Resource, and ERROR status for the two simulated failures. Provider shutdown is attached to FastAPI lifespan cleanup.
+
+Manual payment spans, OTel metrics/logs, OTLP/Collector export, generic telemetry ingestion, AI investigation, and frontend remain pending. The next milestone is OpenTelemetry OTLP/Collector integration. Supporting other applications is a future product goal; current implementation covers the payment demo.
+
 ### Latest update — Milestone 1 (2026-12-26)
 
 OpenTelemetry SDK foundation is now implemented on `feature/opentelemetry`. API and SDK are declared as direct dependencies (both installed at 1.46.2 in the service `.venv`). `app/telemetry/resources.py` defines the payment service Resource; `tracing.py` configures a process-wide TracerProvider with BatchSpanProcessor and ConsoleSpanExporter. `verify_telemetry.py` created and exported `telemetry.sdk.smoke_test` with expected resource attributes and `verification.status=passed`. The existing FastAPI app imported and started successfully. Payment application code remains unchanged.
 
-The next milestone is FastAPI automatic instrumentation. Collector/OTLP export and AI investigation remain pending. Milestone commit `24ee128` was pushed successfully to `origin/feature/opentelemetry`.
+Milestone 1 commit `24ee128` was pushed to `origin/feature/opentelemetry`; Milestone 2 is the current implementation update.
 
 ### Goal
 
@@ -46,7 +52,8 @@ AI-Incident-Investigator/
 - `GET /metrics` returns process-local request, server-error, and successful-payment counters.
 - Console logs include request method, path, resulting status, duration, client address, and payment/scenario events.
 - `test_ai.py` sends a static incident prompt to a local Ollama API (`http://localhost:11434/api/generate`) using model `qwen3:4b`. It is a standalone connectivity/example script, not yet connected to service telemetry.
-- The service dependencies are declared in `payment-demo-service/requirements.txt` (`fastapi`, `uvicorn`). Pydantic comes through FastAPI's dependencies.
+- The service dependencies are declared in `payment-demo-service/requirements.txt` (`fastapi>=0.142,<1.0`, `uvicorn`, `opentelemetry-api`, `opentelemetry-sdk`). Pydantic comes through FastAPI's dependencies.
+- Native FastAPI HTTP and operation tracing use the existing service TracerProvider and console exporter. The installed versions are FastAPI 0.168.1 and OpenTelemetry API/SDK 1.46.2.
 - Service README documents setup, endpoints, and failure scenarios. Root docs record status, decisions, and prior handoff details.
 
 ### Verification recorded in project docs
@@ -55,7 +62,7 @@ The payment service was exercised with local HTTP checks: health 200, successful
 
 ### Constraints and known gaps
 
-- No OpenTelemetry instrumentation or exporter is configured. `opentelemetry-api` was noted as a transitive dependency, not as active instrumentation.
+- FastAPI HTTP tracing is implemented and verified through console span output. Manual business spans, OpenTelemetry metrics/logs, OTLP/Collector export, generic telemetry ingestion, and AI investigation are still pending.
 - There is no telemetry ingestion, incident correlation, or AI investigator workflow yet.
 - There is no frontend.
 - Payments and metrics are in-memory and reset on service restart; this is intentional for the demo stage.
@@ -64,14 +71,14 @@ The payment service was exercised with local HTTP checks: health 200, successful
 
 ### Current Git state
 
-At the time this summary was created, the working tree was clean and branch `main` tracked `origin/main`. Local virtual environments and Python cache files are ignored. Recheck Git before relying on this state in a later update.
+Milestone 2 changes are in progress on `feature/opentelemetry`; the milestone commit and push are pending. Local virtual environments and Python cache files are ignored. Recheck Git before relying on this state in a later update.
 
 ### Suggested next project step
 
-Add OpenTelemetry instrumentation to the payment service and establish a local telemetry path that the investigator can consume. Then implement an initial incident analysis workflow that uses observed spans, metrics, and logs, clearly separates observed facts from hypotheses, and asks for more evidence when needed. Keep the demo service behavior documented and add focused checks for the new telemetry and analysis flow.
+Milestone 3: OpenTelemetry OTLP/Collector integration. Manual payment-operation spans, OpenTelemetry metrics/logs, and generic telemetry ingestion remain separately scoped pending work.
 
 ### Instruction for the next ChatGPT session
 
-First inspect the current repository and this summary because the code may have changed. Continue the AI Incident Investigator project from its actual current state. Prioritize the next unfinished milestone: OpenTelemetry instrumentation and the first telemetry-to-investigation workflow. Preserve the existing payment demo and its documented scenarios, avoid claiming a root cause without evidence, and update `PROJECT_STATUS.md`, `TECHNICAL_DECISIONS.md`, and `CODEX_HANDOFF.md` when implementation work is completed. Do not assume the status or Git state in this summary is still current.
+First inspect the current repository and this summary because the code may have changed. Continue on `feature/opentelemetry` from its actual current state. The next milestone is OpenTelemetry OTLP/Collector integration; then scope generic telemetry ingestion and the investigator workflow. Preserve the payment demo and avoid claiming a root cause without evidence. Do not assume this summary's Git state is still current.
 
 ---
