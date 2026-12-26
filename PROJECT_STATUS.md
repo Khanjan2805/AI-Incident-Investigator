@@ -6,9 +6,12 @@ Build an AI Incident Investigator that can investigate application incidents usi
 
 ## Current phase
 
-**Payment Demo Service — tested flows working.** Local end-to-end checks passed for health, successful payment, listing, latency, HTTP 500, database-timeout, validation, metrics, and matching request log statuses. Frontend cleanup is complete; no frontend has been started. OpenTelemetry integration remains pending.
+**Milestone 1: OpenTelemetry SDK Foundation — completed.** The standalone console smoke test exported a span with the expected service resource and verification attribute. The existing payment service flows were not changed. FastAPI automatic instrumentation and export to a Collector remain pending. Frontend cleanup is complete; no frontend has been started.
 
 ## Completed components
+
+- Modular OpenTelemetry tracing setup under `payment-demo-service/app/telemetry/`, with Resource configuration, a global TracerProvider, BatchSpanProcessor, and ConsoleSpanExporter.
+- `payment-demo-service/verify_telemetry.py`, a standalone smoke test that creates and flushes a trace span.
 
 - Existing root-level `test_ai.py`, which sends a sample incident prompt to a local Ollama endpoint.
 - `payment-demo-service/`, a standalone FastAPI application with health, payment create/list, and basic metrics endpoints.
@@ -21,9 +24,10 @@ Build an AI Incident Investigator that can investigate application incidents usi
 
 ## Pending components
 
-- Integrate OpenTelemetry into the payment service and connect its telemetry to the AI Incident Investigator.
+- Add FastAPI automatic instrumentation and verify HTTP request spans.
+- Configure export to an OpenTelemetry Collector in a later milestone, then connect telemetry to the AI Incident Investigator.
 - Implement and validate the investigator's telemetry ingestion and incident analysis workflow.
 
 ## Current working state
 
-The payment service is working for the flows exercised in local end-to-end checks: tested endpoints and scenarios returned their expected HTTP statuses, successful and latency-scenario payments were listed, failure scenarios did not create transactions, and the database-timeout completion log now reports 503 to match its response. The root `.venv` was preserved. A separate `payment-demo-service/.venv` contains the service dependencies and is ignored by Git. Documentation and application changes remain uncommitted; nothing has been pushed. No OpenTelemetry instrumentation or frontend implementation exists. Transaction state and metrics are in-memory and reset on process restart.
+The payment service remains validated for the flows exercised in earlier local end-to-end checks. The root `.venv` was preserved. A separate `payment-demo-service/.venv` contains the service dependencies and is ignored by Git. OpenTelemetry tracing is currently verified through the console smoke test only; it is not connected to FastAPI. FastAPI instrumentation, Collector export, investigator workflow, and frontend remain unimplemented. Transaction state and metrics are in-memory and reset on process restart.

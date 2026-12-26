@@ -37,3 +37,11 @@ The same install resolved Pydantic 2.14.4 and `opentelemetry-api` 1.46.1, among 
 - Run from `payment-demo-service` with `python -m uvicorn app.main:app --reload`. The documented local URL is `http://127.0.0.1:8000`; API docs are at `/docs`.
 - The service README recommends an isolated `.venv` inside the service folder. The existing project-root `.venv` configuration is not to be changed.
 - No credentials, secrets, or API keys are required or recorded.
+
+## Milestone 1 — OpenTelemetry SDK Foundation (2026-12-26)
+
+- Declare `opentelemetry-api` and `opentelemetry-sdk` directly because the application now uses the stable tracing API and the SDK implementation to create, process, and export spans. Both requirements use compatible 1.x constraints: `>=1.30,<2.0`.
+- `app.telemetry.resources.create_resource()` creates an SDK `Resource` with `service.name=payment-demo-service`, `service.version=1.0.0`, and `deployment.environment.name=development`.
+- `app.telemetry.tracing` owns a single process-wide `TracerProvider`, configured with that Resource and a `BatchSpanProcessor` connected to `ConsoleSpanExporter`. The provider is registered globally and initialization is idempotent. Shutdown is safe to repeat; initialization after shutdown is rejected.
+- Installed versions in `payment-demo-service/.venv` during this milestone: `opentelemetry-api` 1.46.2 and `opentelemetry-sdk` 1.46.2. Their transitive semantic conventions package is 0.67b2.
+- The console exporter is temporary for local development and verification: it makes exported span fields visible without requiring an OTLP endpoint or Collector. No FastAPI instrumentation, telemetry pipeline, metrics, logs, or OTLP exporter is configured in this milestone.

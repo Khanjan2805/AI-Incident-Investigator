@@ -1,5 +1,40 @@
 # Codex Handoff
 
+## Latest task: Milestone 1 — OpenTelemetry SDK Foundation (2026-12-26)
+
+Implemented the OpenTelemetry API/SDK foundation on `feature/opentelemetry`. The existing `payment-demo-service/app/main.py` was not modified. The standalone smoke test exported a console span with the expected name, IDs, resource attributes, and verification attribute. The FastAPI app imported and started successfully under Uvicorn.
+
+### Files created or modified
+
+- Created `payment-demo-service/app/telemetry/__init__.py`, `resources.py`, and `tracing.py`.
+- Created `payment-demo-service/verify_telemetry.py`.
+- Created `LEARNING_NOTES.md`.
+- Modified `payment-demo-service/requirements.txt`, `PROJECT_STATUS.md`, `TECHNICAL_DECISIONS.md`, `CODEX_HANDOFF.md`, and `PROJECT_UPDATE_SUMMARY.md`.
+- Preserved the pre-existing untracked `PROJECT_UPDATE_SUMMARY.md` work from the prior session and updated its status for this milestone.
+
+### Commands and verification results
+
+- `git status --short --branch`, `git branch -vv`, and `git fetch origin` — checked the initial state and refreshed remote refs. Initial branch was `main` at `74f54b6`, tracking `origin/main`; the only worktree change was the known untracked `PROJECT_UPDATE_SUMMARY.md`.
+- `git switch -c feature/opentelemetry` — created the milestone branch; no matching local or remote branch existed after fetch.
+- `payment-demo-service/.venv/Scripts/python.exe --version` — Python 3.13.14.
+- From `payment-demo-service`, `.\\.venv\\Scripts\\python.exe -m pip install --disable-pip-version-check -r requirements.txt` — succeeded. Installed `opentelemetry-api` 1.46.2 and `opentelemetry-sdk` 1.46.2; transitive `opentelemetry-semantic-conventions` 0.67b2. Existing FastAPI and Uvicorn requirements were already satisfied.
+- From `payment-demo-service`, `.\\.venv\\Scripts\\python.exe verify_telemetry.py` — passed. Console output showed span `telemetry.sdk.smoke_test`, trace ID `0x5d5332da81d288f277401ea69b712453`, span ID `0x20f335c381b76084`, `verification.status=passed`, and resource `service.name=payment-demo-service`, version `1.0.0`, environment `development`; flush and shutdown completed.
+- Service-local `python.exe -c ...` import/assertion command — passed; telemetry modules and `app.main` imported and all requested Resource attributes matched.
+- Started `.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8765` from `payment-demo-service` — startup completed; server was then stopped with Ctrl+C. This verifies startup, not a new endpoint scenario matrix.
+- `git diff --check` — passed with no whitespace errors (Git emitted only line-ending normalization warnings for existing text files).
+
+### Errors and limitations
+
+- The first service-local pip command mistakenly used a parent-relative path while already in `payment-demo-service`; PowerShell rejected it. Re-running with `.\\.venv\\Scripts\\python.exe` succeeded.
+- Sandboxed process launch and branch-ref creation were denied by the environment; approved elevated execution succeeded for Python verification and branch creation. No root `.venv` commands were run.
+- No formal pytest suite was run. No payment-flow regression matrix was rerun for this milestone; payment implementation was unchanged.
+
+### Git and next milestone
+
+- Branch: `feature/opentelemetry`.
+- Commit SHA and push status: pending final diff review, commit, and push.
+- Exact next milestone: FastAPI automatic instrumentation. Collector/OTLP export and AI investigation remain later work.
+
 ## Latest task: Payment Demo Service reliability check
 
 Fixed the request completion log status for simulated exceptions: the middleware now records 503 for the simulated database timeout and 500 for simulated runtime failures. Restarted the application, reran the full HTTP scenario checks, verified the matching 503 log output, and stopped the server. The existing root `.venv` was not changed.
