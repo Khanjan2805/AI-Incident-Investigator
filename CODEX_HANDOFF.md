@@ -34,7 +34,7 @@ Implemented native FastAPI HTTP and operation tracing on `feature/opentelemetry`
 ### Git and next milestone
 
 - Branch: `feature/opentelemetry`.
-- Commit and push: pending after full diff review.
+- Milestone commit `cccbc09` (`feat: add native FastAPI OpenTelemetry tracing`) was pushed successfully to `origin/feature/opentelemetry`.
 - Exact next milestone: OpenTelemetry OTLP/Collector integration. Manual payment spans, metrics/logs, generic ingestion, and AI investigation remain pending work.
 
 ## Latest task: Milestone 1 — OpenTelemetry SDK Foundation (2026-12-26)

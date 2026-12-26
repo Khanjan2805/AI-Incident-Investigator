@@ -71,7 +71,7 @@ The payment service was exercised with local HTTP checks: health 200, successful
 
 ### Current Git state
 
-Milestone 2 changes are in progress on `feature/opentelemetry`; the milestone commit and push are pending. Local virtual environments and Python cache files are ignored. Recheck Git before relying on this state in a later update.
+Milestone 2 commit `cccbc09` is pushed on `feature/opentelemetry`. Local virtual environments and Python cache files are ignored. Recheck Git before relying on this state in a later update.
 
 ### Suggested next project step
 
