@@ -26,7 +26,7 @@ Added four payment-specific spans in `payment-demo-service/app/main.py`, reusing
 
 - Manual custom spans cover the four requested business operations only. No OTel metrics/logs, OTLP/Collector, generic telemetry ingestion, or AI investigator workflow is present.
 - Exact next milestone: OpenTelemetry OTLP/Collector integration.
-- Commit and push are pending final documentation/diff review.
+- Milestone commit `0cc5d49` (`feat: add manual payment operation tracing`) was pushed successfully to `origin/feature/opentelemetry`.
 
 ## Latest task: Milestone 2 — FastAPI Automatic OpenTelemetry Tracing (2026-12-26)
 
